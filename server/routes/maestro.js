@@ -175,11 +175,23 @@ router.delete("/mi-reserva/:id", requireAuth(["maestro"]), async (req, res) => {
 router.get("/mi-facturacion", requireAuth(["maestro"]), async (req, res) => {
   try {
     const id = req.user.recordId;
-    const mes = req.query.mes || new Date().toISOString().slice(0, 7);
-    const [year, month] = mes.split("-").map(Number);
-    const inicio = `${mes}-01T00:00:00-06:00`;
-    const lastDay = new Date(year, month, 0).getDate();
-    const fin = `${mes}-${String(lastDay).padStart(2, "0")}T23:59:59-06:00`;
+    // Acepta ?desde=YYYY-MM-DD&hasta=YYYY-MM-DD (en zona CR) para rangos
+    // arbitrarios — así el frontend puede pedir día, semana o mes con la
+    // misma ruta. Mantiene ?mes=YYYY-MM como fallback para compat.
+    let inicio, fin, mes;
+    if (req.query.desde && req.query.hasta
+        && /^\d{4}-\d{2}-\d{2}$/.test(req.query.desde)
+        && /^\d{4}-\d{2}-\d{2}$/.test(req.query.hasta)) {
+      inicio = `${req.query.desde}T00:00:00-06:00`;
+      fin = `${req.query.hasta}T23:59:59-06:00`;
+      mes = req.query.desde.slice(0, 7);
+    } else {
+      mes = req.query.mes || new Date().toISOString().slice(0, 7);
+      const [year, month] = mes.split("-").map(Number);
+      inicio = `${mes}-01T00:00:00-06:00`;
+      const lastDay = new Date(year, month, 0).getDate();
+      fin = `${mes}-${String(lastDay).padStart(2, "0")}T23:59:59-06:00`;
+    }
 
     // Mismo motivo que /mis-reservas: filtramos en Airtable por Tipo/Estado/Fechas
     // y filtramos por Maestro=recordId en JS porque ARRAYJOIN({Maestro}) devuelve

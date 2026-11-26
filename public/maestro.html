@@ -25,6 +25,7 @@
   .btn-primary { background: #b87333 !important; }
   .btn-primary:hover { background: #d4a056 !important; }
   .tab.active { color: #b87333 !important; border-bottom-color: #b87333 !important; }
+  .btn.active { background: #b87333 !important; color: white !important; border-color: #b87333 !important; }
 </style>
 </head>
 <body>
@@ -103,7 +104,13 @@
 
   <div class="tab-content" id="tab-factura">
     <div class="card">
-      <h3>📊 Mi mes</h3>
+      <h3>📊 Facturación</h3>
+      <div style="display:flex; gap:6px; margin-bottom:14px; flex-wrap:wrap;">
+        <button type="button" id="factPerHoy" class="btn btn-sm" onclick="loadFactura('hoy')" style="flex:1; min-width:80px;">Hoy</button>
+        <button type="button" id="factPerSem" class="btn btn-sm" onclick="loadFactura('semana')" style="flex:1; min-width:80px;">Esta semana</button>
+        <button type="button" id="factPerMes" class="btn btn-sm active" onclick="loadFactura('mes')" style="flex:1; min-width:80px;">Este mes</button>
+      </div>
+      <div id="factura-periodo-label" style="font-size:13px; color:var(--ink-soft); margin-bottom:10px;"></div>
       <div id="factura-info" class="loading">Cargando</div>
     </div>
   </div>
@@ -199,10 +206,52 @@ async function crearReserva(btn) {
   }
 }
 
-async function loadFactura() {
+// Devuelve {desde, hasta, label} para el período pedido en zona CR.
+function rangoPeriodo(periodo) {
+  const nowCR = new Date(new Date().toLocaleString("en-US", { timeZone: "America/Costa_Rica" }));
+  const y = nowCR.getFullYear();
+  const m = String(nowCR.getMonth() + 1).padStart(2, "0");
+  const d = String(nowCR.getDate()).padStart(2, "0");
+  const hoyISO = `${y}-${m}-${d}`;
+  if (periodo === "hoy") {
+    const lbl = nowCR.toLocaleDateString("es-CR", { weekday: "long", day: "numeric", month: "long" });
+    return { desde: hoyISO, hasta: hoyISO, label: `Hoy · ${lbl}` };
+  }
+  if (periodo === "semana") {
+    // semana lunes→domingo en CR
+    const wd = nowCR.getDay(); // 0=dom, 1=lun...
+    const offsetLun = wd === 0 ? 6 : wd - 1;
+    const lun = new Date(nowCR); lun.setDate(nowCR.getDate() - offsetLun);
+    const dom = new Date(lun); dom.setDate(lun.getDate() + 6);
+    const fmt = (dt) => `${dt.getFullYear()}-${String(dt.getMonth()+1).padStart(2,"0")}-${String(dt.getDate()).padStart(2,"0")}`;
+    const lblL = lun.toLocaleDateString("es-CR", { day: "numeric", month: "short" });
+    const lblD = dom.toLocaleDateString("es-CR", { day: "numeric", month: "short" });
+    return { desde: fmt(lun), hasta: fmt(dom), label: `Esta semana · ${lblL} → ${lblD}` };
+  }
+  // mes (default)
+  const mesLbl = nowCR.toLocaleDateString("es-CR", { month: "long", year: "numeric" });
+  return { mes: `${y}-${m}`, label: `${mesLbl.charAt(0).toUpperCase() + mesLbl.slice(1)}` };
+}
+
+async function loadFactura(periodo) {
   try {
-    const mes = new Date().toISOString().slice(0, 7);
-    const r = await api("GET", `/api/mi-facturacion?mes=${mes}`);
+    periodo = periodo || "mes";
+    // Marcar botón activo
+    ["factPerHoy","factPerSem","factPerMes"].forEach(bid => {
+      const b = document.getElementById(bid); if (b) b.classList.remove("active");
+    });
+    const btnMap = { hoy: "factPerHoy", semana: "factPerSem", mes: "factPerMes" };
+    const activeBtn = document.getElementById(btnMap[periodo]);
+    if (activeBtn) activeBtn.classList.add("active");
+    document.getElementById("factura-info").className = "loading";
+    document.getElementById("factura-info").textContent = "Cargando";
+
+    const rango = rangoPeriodo(periodo);
+    document.getElementById("factura-periodo-label").textContent = rango.label;
+    const query = rango.mes
+      ? `mes=${rango.mes}`
+      : `desde=${rango.desde}&hasta=${rango.hasta}`;
+    const r = await api("GET", `/api/mi-facturacion?${query}`);
     const p = r.pagado || { clases: 0, horas: 0, monto: 0 };
     const pp = r.porPagar || { clases: 0, horas: 0, monto: 0 };
     document.getElementById("factura-info").innerHTML = `
@@ -212,16 +261,16 @@ async function loadFactura() {
         <div class="hint">${p.clases} clase${p.clases === 1 ? "" : "s"} · ${p.horas}h</div>
       </div>
       <div class="kpi" style="background:#fcf2e1; border-color:#f0d9a8; margin-top:10px;">
-        <div class="label" style="color:#b87333;">⏳ Por pagar (próximas del mes)</div>
+        <div class="label" style="color:#b87333;">⏳ Por pagar (próximas)</div>
         <div class="value" style="color:#b87333;">${fmtMonto(pp.monto)}</div>
         <div class="hint">${pp.clases} clase${pp.clases === 1 ? "" : "s"} · ${pp.horas}h</div>
       </div>
       <div class="kpi" style="margin-top:10px;">
-        <div class="label">Total del mes</div>
+        <div class="label">Total del período</div>
         <div class="value">${fmtMonto(r.totalAPagar)}</div>
         <div class="hint">${r.reservas.length} clases · ${r.totalHoras}h</div>
       </div>
-      <p class="hint" style="margin-top:12px;">Cierre el último día del mes. "Pagado" son clases ya dadas, "Por pagar" son las que faltan.</p>
+      <p class="hint" style="margin-top:12px;">"Pagado" son clases que ya se dieron. "Por pagar" son las que faltan.</p>
     `;
   } catch (e) {
     document.getElementById("factura-info").innerHTML = "Error: " + e.message;
