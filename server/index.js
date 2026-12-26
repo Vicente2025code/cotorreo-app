@@ -9,7 +9,7 @@ require("dotenv").config();
 const express = require("express");
 const path = require("path");
 const cors = require("cors");
-const { login } = require("./auth");
+const { login, loginConPase } = require("./auth");
 
 const app = express();
 app.set("trust proxy", true); // para que req.ip funcione bien detrás de Render
@@ -30,6 +30,11 @@ app.post("/api/auth/login", (req, res) => {
   const result = login(pin, ip);
   if (!result.ok) return res.status(401).json(result);
   res.json(result);
+});
+
+app.post("/api/auth/pase", (req, res) => {
+  const result = loginConPase(req.headers.cookie);
+  res.status(result.ok ? 200 : 401).json(result);
 });
 
 // ===== Rutas API =====

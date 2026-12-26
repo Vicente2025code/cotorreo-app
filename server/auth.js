@@ -4,6 +4,7 @@
  */
 
 const jwt = require("jsonwebtoken");
+const { personaDelPase } = require("./_pase.js");
 
 const JWT_SECRET = process.env.JWT_SECRET;
 // TTL por rol. Maestros y saloneros pueden dejar la sesión abierta 1 año
@@ -137,6 +138,18 @@ function login(pin, ip) {
   };
 }
 
+// === Entrada con el pase de la portada (Vicente y Mariela, una sola clave) ===
+const USUARIO_DEL_PASE = {
+  vicente: { nombre: "Vicente", rol: "gerencia" },
+  mariela: { nombre: "Mariela", rol: "gerencia" },
+};
+function loginConPase(cookie) {
+  const user = USUARIO_DEL_PASE[personaDelPase(cookie)];
+  if (!user) return { ok: false, error: "Entra por la portada" };
+  const token = jwt.sign({ ...user, recordId: null }, JWT_SECRET, { expiresIn: TOKEN_TTL_ADMIN });
+  return { ok: true, token, user };
+}
+
 // === Middleware de auth ===
 function requireAuth(allowedRoles = null) {
   return (req, res, next) => {
@@ -168,4 +181,4 @@ function requireAuth(allowedRoles = null) {
   };
 }
 
-module.exports = { login, requireAuth, PINS };
+module.exports = { login, loginConPase, requireAuth, PINS };

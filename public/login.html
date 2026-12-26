@@ -474,7 +474,26 @@ async function doLogin(e) {
 // de escritorio o home-screen (que puede haber perdido el ?pin=) no vuelve
 // a pedir PIN. Caso Juan Bao: arrastró el link al escritorio, el navegador
 // quitó el query, y le volvía a pedir PIN aunque ya se había logueado.
-(function autoRedirectIfLoggedIn() {
+// Quien viene de la portada entra solo. Va antes que la sesión guardada: si en
+// este teléfono había otra persona, manda quien trae el pase.
+(async function entrarConPase() {
+  const params = new URLSearchParams(window.location.search);
+  const traePase = /(^|;\s*)gc_persona=\w/.test(document.cookie);
+  if (traePase && !params.has("pin") && !params.has("logout")) {
+    try {
+      const r = await fetch("/api/auth/pase", { method: "POST" });
+      const json = await r.json();
+      if (r.ok && json.ok) {
+        setSession(json.token, json.user);
+        window.location.replace("/gerencia.html");
+        return;
+      }
+    } catch (_) { /* sin red o sin pase: queda el PIN de siempre */ }
+  }
+  autoRedirectIfLoggedIn();
+})();
+
+function autoRedirectIfLoggedIn() {
   try {
     const params = new URLSearchParams(window.location.search);
     // ?pin=XXXX en la URL siempre manda: ignorar sesión previa y dejar que
@@ -505,7 +524,7 @@ async function doLogin(e) {
     };
     window.location.replace(rolPath[user.rol] || "/");
   } catch (_) { /* si algo falla, dejar caer al form manual */ }
-})();
+}
 
 // Auto-login por URL: si viene `?pin=XXXXXX` (magic link para maestros que
 // no manejan tecnología). Loguea, guarda sesión y redirige — el usuario nunca
