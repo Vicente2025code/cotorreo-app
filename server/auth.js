@@ -142,6 +142,7 @@ function login(pin, ip) {
 const USUARIO_DEL_PASE = {
   vicente: { nombre: "Vicente", rol: "gerencia" },
   mariela: { nombre: "Mariela", rol: "gerencia" },
+  lili: { nombre: "Liliana", rol: "lili" },
   // Opera reservas; sin reportes de gerencia ni facturación de maestros.
   kati: { nombre: "Kati", rol: "saloneros" },
 };

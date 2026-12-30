@@ -485,7 +485,8 @@ async function doLogin(e) {
       const json = await r.json();
       if (r.ok && json.ok) {
         setSession(json.token, json.user);
-        window.location.replace(json.user.rol === "gerencia" ? "/gerencia.html" : "/restaurante.html");
+        const inicio = { gerencia: "/gerencia.html", lili: "/lili.html" };
+        window.location.replace(inicio[json.user.rol] || "/restaurante.html");
         return;
       }
     } catch (_) { /* sin red o sin pase: queda el PIN de siempre */ }
