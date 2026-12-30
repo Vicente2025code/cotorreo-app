@@ -138,10 +138,12 @@ function login(pin, ip) {
   };
 }
 
-// === Entrada con el pase de la portada (Vicente y Mariela, una sola clave) ===
+// === Entrada con el pase de la portada (una sola clave para todas las apps) ===
 const USUARIO_DEL_PASE = {
   vicente: { nombre: "Vicente", rol: "gerencia" },
   mariela: { nombre: "Mariela", rol: "gerencia" },
+  // Opera reservas; sin reportes de gerencia ni facturación de maestros.
+  kati: { nombre: "Kati", rol: "saloneros" },
 };
 function loginConPase(cookie) {
   const user = USUARIO_DEL_PASE[personaDelPase(cookie)];

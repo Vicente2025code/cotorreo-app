@@ -478,14 +478,14 @@ async function doLogin(e) {
 // este teléfono había otra persona, manda quien trae el pase.
 (async function entrarConPase() {
   const params = new URLSearchParams(window.location.search);
-  const traePase = /(^|;\s*)gc_persona=\w/.test(document.cookie);
+  const traePase = /(^|;\s*)gc_persona=-?\w/.test(document.cookie);
   if (traePase && !params.has("pin") && !params.has("logout")) {
     try {
       const r = await fetch("/api/auth/pase", { method: "POST" });
       const json = await r.json();
       if (r.ok && json.ok) {
         setSession(json.token, json.user);
-        window.location.replace("/gerencia.html");
+        window.location.replace(json.user.rol === "gerencia" ? "/gerencia.html" : "/restaurante.html");
         return;
       }
     } catch (_) { /* sin red o sin pase: queda el PIN de siempre */ }
